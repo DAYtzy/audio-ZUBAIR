@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Audio Joiner</title>
+<style>
+body{background:#111;color:white;font-family:Arial;text-align:center;padding:30px}
+button{padding:10px 20px;border:none;background:#00ff88;border-radius:5px}
+audio{width:90%;margin-top:20px}
+</style>
+</head>
+<body>
+
+<h2>🎧 Sambung Audio Jadi Satu</h2>
+
+<input type="file" id="a1" accept="audio/*"><br><br>
+<input type="file" id="a2" accept="audio/*"><br><br>
+
+<button onclick="gabung()">Gabung</button>
+
+<br>
+<audio id="player" controls></audio><br>
+<a id="dl" style="display:none;color:#00ff88" download="hasil.wav">Download</a>
+
+<script>
+async function gabung(){
+const ctx=new AudioContext();
+const f1=a1.files[0];
+const f2=a2.files[0];
+if(!f1||!f2)return alert("Upload 2 audio dulu!");
+
+const b1=await ctx.decodeAudioData(await f1.arrayBuffer());
+const b2=await ctx.decodeAudioData(await f2.arrayBuffer());
+
+const out=ctx.createBuffer(
+b1.numberOfChannels,
+b1.length+b2.length,
+b1.sampleRate
+);
+
+for(let i=0;i<b1.numberOfChannels;i++){
+out.getChannelData(i).set(b1.getChannelData(i),0);
+out.getChannelData(i).set(b2.getChannelData(i),b1.length);
+}
+
+const src=ctx.createBufferSource();
+src.buffer=out;
+
+const dest=ctx.createMediaStreamDestination();
+src.connect(dest);
+src.start();
+
+const rec=new MediaRecorder(dest.stream);
+let chunks=[];
+rec.ondataavailable=e=>chunks.push(e.data);
+rec.onstop=()=>{
+const blob=new Blob(chunks,{type:"audio/wav"});
+player.src=URL.createObjectURL(blob);
+dl.href=player.src;
+dl.style.display="block";
+};
+
+rec.start();
+setTimeout(()=>rec.stop(), out.duration*1000);
+}
+</script>
+
+</body>
+</html>
